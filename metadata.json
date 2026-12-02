@@ -1,0 +1,8 @@
+{
+  "name": "PromptLoom — Gemini Prompt Generator",
+  "description": "Modern, lightning-fast Gemini prompt generator and structured prompt engineering studio in white and violet.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
