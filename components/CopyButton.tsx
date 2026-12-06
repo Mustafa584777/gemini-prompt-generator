@@ -13,7 +13,7 @@ interface CopyButtonProps {
 
 export function CopyButton({
   text,
-  label = 'Copy',
+  label = 'Copy Prompt',
   copiedLabel = 'Copied',
   variant = 'secondary',
   className = '',
@@ -26,7 +26,6 @@ export function CopyButton({
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      // Fallback for restricted clipboard contexts
       const textarea = document.createElement('textarea');
       textarea.value = text;
       textarea.setAttribute('readonly', '');
@@ -42,12 +41,9 @@ export function CopyButton({
   };
 
   const baseStyles =
-    'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9] cursor-pointer';
+    'inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A0A0A]';
 
-  const variantStyles =
-    variant === 'primary'
-      ? 'bg-[#6D28D9] text-white hover:bg-[#5B21B6]'
-      : 'border border-[#DDD2FE] bg-white text-[#4C1D95] hover:bg-[#F5F2FF]';
+  const variantStyles = variant === 'primary' ? 'btn-black-pop' : 'btn-white-pop';
 
   return (
     <button

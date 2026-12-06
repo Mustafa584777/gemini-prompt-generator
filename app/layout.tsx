@@ -72,9 +72,18 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     '@type': 'WebApplication',
     name: SITE_META.name,
     url: baseUrl,
-    applicationCategory: 'DeveloperApplication',
+    applicationCategory: 'UtilitiesApplication',
     operatingSystem: 'All',
+    browserRequirements: 'Requires JavaScript',
     description: SITE_META.description,
+    isAccessibleForFree: true,
+    featureList: [
+      'Instant idea-to-prompt generation for Google Gemini',
+      'Free with no login or signup required',
+      'Automatic fast model fallback',
+      'Private browser-local prompt history',
+      'One-click copy and ready-to-use prompt templates',
+    ],
     offers: {
       '@type': 'Offer',
       price: '0',
@@ -88,7 +97,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${bricolage.variable} ${plusJakarta.variable} ${jetbrainsMono.variable}`}
     >
       <body
-        className="min-h-screen bg-white text-[#1B0E36] antialiased"
+        className="min-h-screen bg-[#F7F7F8] text-[#0A0A0A] antialiased"
         suppressHydrationWarning
       >
         <script

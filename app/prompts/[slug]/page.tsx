@@ -5,11 +5,7 @@ import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { CopyButton } from '@/components/CopyButton';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
-import {
-  compilePromptLocally,
-  GEMINI_MODELS,
-  PROMPT_FRAMEWORKS,
-} from '@/lib/prompt-engine';
+import { compilePromptLocally } from '@/lib/prompt-engine';
 import {
   getAllTemplateSlugs,
   getTemplateBySlug,
@@ -35,7 +31,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const template = getTemplateBySlug(slug);
   if (!template) {
     return {
-      title: 'Prompt Blueprint Not Found',
+      title: 'Prompt Template Not Found',
     };
   }
 
@@ -43,7 +39,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const canonicalPath = `/prompts/${template.slug}`;
 
   return {
-    title: `${template.title} – Gemini Prompt Blueprint`,
+    title: `${template.title} – Free Gemini Prompt Template`,
     description: template.summary,
     alternates: {
       canonical: canonicalPath,
@@ -85,9 +81,6 @@ export default async function PromptBlueprintPage({ params }: PageProps) {
     thinkingDepth: template.thinkingDepth,
   });
 
-  const modelMeta = GEMINI_MODELS.find((m) => m.id === template.model);
-  const frameworkMeta = PROMPT_FRAMEWORKS.find((f) => f.id === template.framework);
-
   const relatedTemplates = PROMPTS_CATALOG.filter(
     (item) => item.slug !== template.slug && item.category === template.category,
   ).slice(0, 3);
@@ -105,7 +98,7 @@ export default async function PromptBlueprintPage({ params }: PageProps) {
       {
         '@type': 'ListItem',
         position: 2,
-        name: 'Prompt Blueprints',
+        name: 'Templates',
         item: `${baseUrl}/#templates`,
       },
       {
@@ -125,19 +118,19 @@ export default async function PromptBlueprintPage({ params }: PageProps) {
     step: [
       {
         '@type': 'HowToStep',
-        name: 'Set System Instruction',
-        text: compiled.systemInstruction,
+        name: 'Copy the structured prompt',
+        text: compiled.combinedPrompt,
       },
       {
         '@type': 'HowToStep',
-        name: 'Send Structured User Prompt',
-        text: compiled.userPrompt,
+        name: 'Paste into Google Gemini and replace any placeholders',
+        text: 'Open Gemini, paste the template, add your specific details, and run.',
       },
     ],
   };
 
   return (
-    <div className="min-h-screen bg-white text-[#1B0E36]">
+    <div className="min-h-screen bg-[#F7F7F8] text-[#0A0A0A]">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
@@ -149,43 +142,39 @@ export default async function PromptBlueprintPage({ params }: PageProps) {
 
       <SiteHeader />
 
-      <main className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
         <Link
           href="/#templates"
-          className="inline-flex items-center gap-2 text-sm font-semibold text-[#6D28D9] hover:underline"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-[#4B4B55] hover:text-[#0A0A0A] hover:underline"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          <span>All Prompt Blueprints</span>
+          <span>All Prompt Templates</span>
         </Link>
 
-        {/* Title & Unboxed Metadata */}
-        <header className="mt-6 border-b border-[#E9E2FF] pb-8">
-          <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#6D5B94]">
-            <span className="text-[#6D28D9]">{template.category}</span>
+        {/* Header */}
+        <header className="mt-6 pb-8">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#71717A]">
+            <span className="text-[#0A0A0A]">{template.category}</span>
             <span aria-hidden="true">·</span>
-            <span>{modelMeta?.label ?? template.model}</span>
+            <span>Free · No login needed</span>
             <span aria-hidden="true">·</span>
-            <span>{frameworkMeta?.label ?? template.framework}</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono-code tabular-nums">
-              ~{compiled.estimatedTokens} tokens
-            </span>
+            <span>Updated {template.updatedAt}</span>
           </div>
 
-          <h1 className="font-display mt-3 text-[clamp(2rem,3.5vw,2.75rem)] font-bold leading-tight tracking-tight text-balance text-[#1B0E36]">
+          <h1 className="font-display mt-3 text-[clamp(2rem,3.6vw,2.85rem)] font-bold leading-tight tracking-tight text-balance text-[#0A0A0A]">
             {template.title}
           </h1>
 
-          <p className="mt-3 max-w-3xl text-base leading-relaxed text-[#47356E] sm:text-lg">
+          <p className="mt-3 max-w-3xl text-base leading-relaxed text-[#4B4B55] sm:text-lg">
             {template.summary}
           </p>
 
-          <div className="mt-6 flex flex-wrap items-center gap-3">
+          <div className="mt-7 flex flex-wrap items-center gap-3">
             <Link
-              href={`/?template=${template.slug}#studio`}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#6D28D9] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#5B21B6]"
+              href={`/?template=${template.slug}#generator`}
+              className="btn-black-pop inline-flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-semibold"
             >
-              <span>Customize in Studio</span>
+              <span>Customize in Generator</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
 
@@ -193,67 +182,66 @@ export default async function PromptBlueprintPage({ params }: PageProps) {
               text={compiled.combinedPrompt}
               label="Copy Full Prompt"
               copiedLabel="Copied"
+              variant="secondary"
+              className="rounded-2xl px-5 py-3"
             />
           </div>
         </header>
 
-        {/* Prompt Blueprint Sections */}
-        <div className="mt-10 space-y-8">
-          <section className="rounded-2xl border border-[#E9E2FF] bg-[#FAF8FF] p-6">
+        {/* Prompt Card */}
+        <div className="space-y-6">
+          <section className="card-shadow rounded-3xl p-6 sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-display text-lg font-bold text-[#1B0E36]">
-                System Instruction
+              <h2 className="font-display text-lg font-bold text-[#0A0A0A]">
+                Ready-to-Use Gemini Prompt
               </h2>
-              <CopyButton text={compiled.systemInstruction} label="Copy System" />
+              <CopyButton
+                text={compiled.combinedPrompt}
+                label="Copy Prompt"
+                variant="primary"
+              />
             </div>
-            <pre className="mt-4 overflow-x-auto whitespace-pre-wrap rounded-xl border border-[#E9E2FF] bg-white p-4 font-mono-code text-sm leading-relaxed text-[#1B0E36]">
-              {compiled.systemInstruction}
+            <pre className="mt-5 overflow-x-auto whitespace-pre-wrap rounded-2xl bg-[#F7F7F8] p-5 font-mono-code text-sm leading-relaxed text-[#0A0A0A] shadow-[inset_0_1px_3px_rgba(0,0,0,0.05)]">
+              {compiled.combinedPrompt}
             </pre>
           </section>
 
-          <section className="rounded-2xl border border-[#E9E2FF] bg-[#FAF8FF] p-6">
+          <section className="card-shadow rounded-3xl p-6 sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-display text-lg font-bold text-[#1B0E36]">
-                Structured User Prompt
+              <h2 className="font-display text-lg font-bold text-[#0A0A0A]">
+                Original Prompt Idea
               </h2>
-              <CopyButton text={compiled.userPrompt} label="Copy Prompt" />
+              <Link
+                href={`/?template=${template.slug}#generator`}
+                className="text-sm font-semibold text-[#0A0A0A] hover:underline"
+              >
+                Regenerate variation
+              </Link>
             </div>
-            <pre className="mt-4 overflow-x-auto whitespace-pre-wrap rounded-xl border border-[#E9E2FF] bg-white p-4 font-mono-code text-sm leading-relaxed text-[#1B0E36]">
-              {compiled.userPrompt}
-            </pre>
-          </section>
-
-          <section className="rounded-2xl border border-[#E9E2FF] bg-[#FAF8FF] p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-display text-lg font-bold text-[#1B0E36]">
-                @google/genai TypeScript Integration
-              </h2>
-              <CopyButton text={compiled.apiSnippet} label="Copy Code" />
-            </div>
-            <pre className="mt-4 overflow-x-auto whitespace-pre-wrap rounded-xl border border-[#E9E2FF] bg-white p-4 font-mono-code text-xs leading-relaxed text-[#1B0E36]">
-              {compiled.apiSnippet}
-            </pre>
+            <p className="mt-3 text-sm leading-relaxed text-[#4B4B55] sm:text-base">
+              {template.goal}
+            </p>
           </section>
         </div>
 
-        {/* Related Blueprints */}
+        {/* Related Templates */}
         {relatedTemplates.length > 0 && (
-          <section className="mt-14 border-t border-[#E9E2FF] pt-10">
-            <h2 className="font-display text-xl font-bold text-[#1B0E36]">
-              Related {template.category} Blueprints
+          <section className="mt-14 pt-6">
+            <h2 className="font-display text-xl font-bold text-[#0A0A0A]">
+              Related {template.category} Templates
             </h2>
             <div className="mt-5 grid gap-5 sm:grid-cols-3">
               {relatedTemplates.map((rel) => (
                 <Link
                   key={rel.slug}
                   href={`/prompts/${rel.slug}`}
-                  className="rounded-2xl border border-[#E9E2FF] bg-white p-5 transition-colors hover:border-[#C4B5FD]"
+                  className="card-pop rounded-2xl p-5"
                 >
-                  <p className="text-xs font-medium text-[#6D28D9]">{rel.category}</p>
-                  <h3 className="font-display mt-2 text-base font-bold text-[#1B0E36]">
+                  <p className="text-xs font-semibold text-[#52525B]">{rel.category}</p>
+                  <h3 className="font-display mt-2 text-base font-bold text-[#0A0A0A]">
                     {rel.title}
                   </h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#47356E]">
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#4B4B55]">
                     {rel.summary}
                   </p>
                 </Link>
