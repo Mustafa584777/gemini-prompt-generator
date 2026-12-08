@@ -5,47 +5,26 @@ interface GeneratePayload {
   idea?: string;
 }
 
-interface FallbackCandidate {
+interface ModelCandidate {
   model: string;
   thinkingLevel: ThinkingLevel;
-  timeoutMs: number;
+  delayMs: number;
 }
 
 const HIGH_DEMAND_MESSAGE =
   'This tool is currently in high demand. Please try again later.';
 
-// Strict overall time budget so the API always finishes under 10 seconds.
-const TOTAL_BUDGET_MS = 9200;
-const MIN_ATTEMPT_WINDOW_MS = 1000;
+// Active Gemini text models ordered fastest-first.
+// Free & paid tier models run first with staggered hedging + transient 503 retry.
+const PRIMARY_MODELS: ModelCandidate[] = [
+  { model: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.LOW, delayMs: 0 },
+  { model: 'gemini-3.1-flash-lite', thinkingLevel: ThinkingLevel.MINIMAL, delayMs: 600 },
+];
 
-// Continuous fallback chain across all active Gemini text models,
-// ordered fastest-first so responses return rapidly under load.
-const MODEL_FALLBACK_CHAIN: FallbackCandidate[] = [
-  {
-    model: 'gemini-4-hydrogen',
-    thinkingLevel: ThinkingLevel.LOW,
-    timeoutMs: 3200,
-  },
-  {
-    model: 'gemini-3.1-flash-lite',
-    thinkingLevel: ThinkingLevel.MINIMAL,
-    timeoutMs: 2600,
-  },
-  {
-    model: 'gemini-4-neon',
-    thinkingLevel: ThinkingLevel.LOW,
-    timeoutMs: 2800,
-  },
-  {
-    model: 'gemini-4-carbon',
-    thinkingLevel: ThinkingLevel.LOW,
-    timeoutMs: 2600,
-  },
-  {
-    model: 'gemini-4-argon',
-    thinkingLevel: ThinkingLevel.LOW,
-    timeoutMs: 2600,
-  },
+// Paid-tier Gemini 4 models used automatically as fallback when available on the API key.
+const SECONDARY_MODELS: ModelCandidate[] = [
+  { model: 'gemini-4-neon', thinkingLevel: ThinkingLevel.LOW, delayMs: 0 },
+  { model: 'gemini-4-carbon', thinkingLevel: ThinkingLevel.LOW, delayMs: 400 },
 ];
 
 const SYSTEM_INSTRUCTION = `You are an expert prompt engineer for Google Gemini.
@@ -53,27 +32,99 @@ Convert the user's brief idea into a single, copy-paste-ready, high-performing p
 
 Rules:
 - Return ONLY the finished prompt text. Do not include greetings, explanations, preambles, or surrounding markdown code fences.
-- Match the structure automatically to the user's intent:
-  - For writing, coding, marketing, research, or data tasks: organize cleanly into concise labeled sections (Role, Context, Task, Constraints, Output Format).
-  - For image, photography, or video ideas: write a vivid, structured visual prompt covering Subject, Environment, Lighting, Camera/Composition, Style, and Constraints.
-- Make every instruction concrete, unambiguous, and immediately usable. Use clear {{placeholder}} brackets only when the user must paste their own input (such as code or text).
-- Keep the prompt crisp, practical, and free of generic filler or buzzwords (roughly 120–240 words).`;
+- For writing, coding, marketing, research, or data tasks: organize cleanly into concise labeled sections (Role, Context, Task, Constraints, Output Format).
+- For image, photography, or video ideas: write a vivid, structured visual prompt covering Subject, Environment, Lighting, Camera/Composition, Style, and Constraints.
+- Make every instruction concrete and immediately usable. Keep it crisp (100–180 words).`;
 
-async function runWithTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeoutPromise = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      reject(new Error(`TIMEOUT_${timeoutMs}MS`));
-    }, timeoutMs);
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  if (ms <= 0 || signal?.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+async function runWave(
+  ai: GoogleGenAI,
+  candidates: ModelCandidate[],
+  idea: string,
+  timeoutMs: number,
+): Promise<string> {
+  const waveController = new AbortController();
+  const hardTimer = setTimeout(() => waveController.abort(), timeoutMs);
+  let releaseStagger: (() => void) | null = null;
+  const staggerRelease = new Promise<void>((resolve) => {
+    releaseStagger = resolve;
+  });
+
+  const tasks = candidates.map(async (candidate) => {
+    if (candidate.delayMs > 0) {
+      await Promise.race([sleep(candidate.delayMs, waveController.signal), staggerRelease]);
+    }
+    if (waveController.signal.aborted) {
+      throw new Error('WAVE_ABORTED');
+    }
+
+    try {
+      const response = await ai.models.generateContent({
+        model: candidate.model,
+        contents: `Turn this idea into a production-ready Gemini prompt:\n\n${idea}`,
+        config: {
+          systemInstruction: SYSTEM_INSTRUCTION,
+          abortSignal: waveController.signal,
+          thinkingConfig: { thinkingLevel: candidate.thinkingLevel },
+        },
+      });
+
+      const text = response.text?.trim();
+      if (!text) {
+        throw new Error(`EMPTY_RESPONSE:${candidate.model}`);
+      }
+      waveController.abort();
+      return text;
+    } catch (err) {
+      // Wake staggered fallback immediately when the lead model fails fast (e.g., 503/429).
+      if (releaseStagger) {
+        releaseStagger();
+      }
+      throw err;
+    }
   });
 
   try {
-    return await Promise.race([promise, timeoutPromise]);
+    return await Promise.any(tasks);
   } finally {
-    if (timer !== undefined) {
-      clearTimeout(timer);
-    }
+    clearTimeout(hardTimer);
+    waveController.abort();
   }
+}
+
+function isTransientHighDemand(err: unknown): boolean {
+  const errors = err instanceof AggregateError ? err.errors : [err];
+  return errors.some((e) => {
+    const msg = e instanceof Error ? e.message : String(e);
+    return (
+      msg.includes('503') ||
+      msg.includes('UNAVAILABLE') ||
+      msg.includes('high demand') ||
+      msg.includes('500')
+    );
+  });
+}
+
+function isInvalidKeyError(err: unknown): boolean {
+  const errors = err instanceof AggregateError ? err.errors : [err];
+  return errors.some((e) => {
+    const msg = e instanceof Error ? e.message : String(e);
+    return msg.includes('API_KEY_INVALID');
+  });
 }
 
 export async function POST(req: NextRequest) {
@@ -107,53 +158,50 @@ export async function POST(req: NextRequest) {
   });
 
   const startedAt = Date.now();
-  let lastStatus = 503;
+  const TOTAL_BUDGET_MS = 12000;
 
-  for (const candidate of MODEL_FALLBACK_CHAIN) {
-    const remainingMs = TOTAL_BUDGET_MS - (Date.now() - startedAt);
-    if (remainingMs < MIN_ATTEMPT_WINDOW_MS) {
-      break;
+  // Attempt 1: Primary active models (gemini-4-hydrogen -> gemini-3.1-flash-lite)
+  try {
+    const prompt = await runWave(ai, PRIMARY_MODELS, idea, 6500);
+    return NextResponse.json({ prompt });
+  } catch (err) {
+    if (isInvalidKeyError(err)) {
+      return NextResponse.json({ error: HIGH_DEMAND_MESSAGE }, { status: 503 });
     }
 
-    const attemptTimeout = Math.min(candidate.timeoutMs, remainingMs);
-
-    try {
-      const response = await runWithTimeout(
-        ai.models.generateContent({
-          model: candidate.model,
-          contents: `Turn this idea into a production-ready Gemini prompt:\n\n${idea}`,
-          config: {
-            systemInstruction: SYSTEM_INSTRUCTION,
-            thinkingConfig: { thinkingLevel: candidate.thinkingLevel },
-          },
-        }),
-        attemptTimeout,
-      );
-
-      const text = response.text?.trim();
-      if (text) {
-        return NextResponse.json({ prompt: text });
+    // Attempt 2: Try secondary Gemini 4 models (succeeds immediately on billing-enabled keys)
+    const afterFirstMs = TOTAL_BUDGET_MS - (Date.now() - startedAt);
+    if (afterFirstMs >= 1800) {
+      try {
+        const prompt = await runWave(
+          ai,
+          SECONDARY_MODELS,
+          idea,
+          Math.min(3500, afterFirstMs),
+        );
+        return NextResponse.json({ prompt });
+      } catch {
+        // Continue to transient retry if budget allows
       }
-      lastStatus = 503;
-    } catch (err) {
-      const message = err instanceof Error ? err.message : '';
+    }
 
-      if (message.includes('API_KEY_INVALID')) {
-        lastStatus = 503;
-        break;
+    // Attempt 3: One brief backoff retry on primary models when upstream returned 503 spike
+    const remainingMs = TOTAL_BUDGET_MS - (Date.now() - startedAt);
+    if (isTransientHighDemand(err) && remainingMs >= 2500) {
+      await sleep(450);
+      try {
+        const prompt = await runWave(
+          ai,
+          PRIMARY_MODELS,
+          idea,
+          Math.max(2000, TOTAL_BUDGET_MS - (Date.now() - startedAt)),
+        );
+        return NextResponse.json({ prompt });
+      } catch {
+        // Fall through to clean high-demand error
       }
-
-      if (message.includes('RESOURCE_EXHAUSTED') || message.includes('429')) {
-        lastStatus = 429;
-        continue;
-      }
-
-      // Immediately continue to the next fallback model on timeout, 403 tier mismatch,
-      // 404 availability, 500/503 overload, or transient network errors.
-      lastStatus = 503;
-      continue;
     }
   }
 
-  return NextResponse.json({ error: HIGH_DEMAND_MESSAGE }, { status: lastStatus });
+  return NextResponse.json({ error: HIGH_DEMAND_MESSAGE }, { status: 503 });
 }

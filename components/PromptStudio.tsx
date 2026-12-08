@@ -92,7 +92,7 @@ export function PromptStudio({ initialIdea = '' }: PromptStudioProps) {
     setError(null);
 
     const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 10000);
+    const timeoutId = window.setTimeout(() => controller.abort(), 15000);
     const highDemandMessage =
       'This tool is currently in high demand. Please try again later.';
 
