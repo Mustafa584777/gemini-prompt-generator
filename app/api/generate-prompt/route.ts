@@ -11,17 +11,40 @@ interface FallbackCandidate {
   timeoutMs: number;
 }
 
-// Ordered fastest high-quality Gemini models; total worst-case budget stays under 10s.
+const HIGH_DEMAND_MESSAGE =
+  'This tool is currently in high demand. Please try again later.';
+
+// Strict overall time budget so the API always finishes under 10 seconds.
+const TOTAL_BUDGET_MS = 9200;
+const MIN_ATTEMPT_WINDOW_MS = 1000;
+
+// Continuous fallback chain across all active Gemini text models,
+// ordered fastest-first so responses return rapidly under load.
 const MODEL_FALLBACK_CHAIN: FallbackCandidate[] = [
   {
     model: 'gemini-4-hydrogen',
     thinkingLevel: ThinkingLevel.LOW,
-    timeoutMs: 4800,
+    timeoutMs: 3200,
   },
   {
     model: 'gemini-3.1-flash-lite',
     thinkingLevel: ThinkingLevel.MINIMAL,
-    timeoutMs: 4200,
+    timeoutMs: 2600,
+  },
+  {
+    model: 'gemini-4-neon',
+    thinkingLevel: ThinkingLevel.LOW,
+    timeoutMs: 2800,
+  },
+  {
+    model: 'gemini-4-carbon',
+    thinkingLevel: ThinkingLevel.LOW,
+    timeoutMs: 2600,
+  },
+  {
+    model: 'gemini-4-argon',
+    thinkingLevel: ThinkingLevel.LOW,
+    timeoutMs: 2600,
   },
 ];
 
@@ -54,15 +77,9 @@ async function runWithTimeout<T>(promise: Promise<T>, timeoutMs: number): Promis
 }
 
 export async function POST(req: NextRequest) {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
-    return NextResponse.json(
-      {
-        error:
-          'Server Gemini API key is not configured. Please add GEMINI_API_KEY in environment secrets.',
-      },
-      { status: 503 },
-    );
+    return NextResponse.json({ error: HIGH_DEMAND_MESSAGE }, { status: 503 });
   }
 
   let body: GeneratePayload;
@@ -89,10 +106,17 @@ export async function POST(req: NextRequest) {
     },
   });
 
-  let lastErrorMessage = 'Unable to generate prompt right now. Please try again.';
-  let lastStatus = 502;
+  const startedAt = Date.now();
+  let lastStatus = 503;
 
   for (const candidate of MODEL_FALLBACK_CHAIN) {
+    const remainingMs = TOTAL_BUDGET_MS - (Date.now() - startedAt);
+    if (remainingMs < MIN_ATTEMPT_WINDOW_MS) {
+      break;
+    }
+
+    const attemptTimeout = Math.min(candidate.timeoutMs, remainingMs);
+
     try {
       const response = await runWithTimeout(
         ai.models.generateContent({
@@ -103,21 +127,19 @@ export async function POST(req: NextRequest) {
             thinkingConfig: { thinkingLevel: candidate.thinkingLevel },
           },
         }),
-        candidate.timeoutMs,
+        attemptTimeout,
       );
 
       const text = response.text?.trim();
       if (text) {
         return NextResponse.json({ prompt: text });
       }
-      lastErrorMessage = 'Gemini returned an empty response. Please try again.';
-      lastStatus = 502;
+      lastStatus = 503;
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Upstream request failed.';
-      lastErrorMessage = message;
+      const message = err instanceof Error ? err.message : '';
 
-      if (message.includes('API_KEY_INVALID') || message.includes('PERMISSION_DENIED') || message.includes('403')) {
-        lastStatus = 403;
+      if (message.includes('API_KEY_INVALID')) {
+        lastStatus = 503;
         break;
       }
 
@@ -126,15 +148,12 @@ export async function POST(req: NextRequest) {
         continue;
       }
 
-      if (message.startsWith('TIMEOUT_')) {
-        lastStatus = 504;
-        lastErrorMessage = 'Request timed out. Please try again.';
-        continue;
-      }
-
-      lastStatus = 500;
+      // Immediately continue to the next fallback model on timeout, 403 tier mismatch,
+      // 404 availability, 500/503 overload, or transient network errors.
+      lastStatus = 503;
+      continue;
     }
   }
 
-  return NextResponse.json({ error: lastErrorMessage }, { status: lastStatus });
+  return NextResponse.json({ error: HIGH_DEMAND_MESSAGE }, { status: lastStatus });
 }

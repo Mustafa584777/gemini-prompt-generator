@@ -92,7 +92,9 @@ export function PromptStudio({ initialIdea = '' }: PromptStudioProps) {
     setError(null);
 
     const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 11000);
+    const timeoutId = window.setTimeout(() => controller.abort(), 10000);
+    const highDemandMessage =
+      'This tool is currently in high demand. Please try again later.';
 
     try {
       const response = await fetch('/api/generate-prompt', {
@@ -102,9 +104,17 @@ export function PromptStudio({ initialIdea = '' }: PromptStudioProps) {
         signal: controller.signal,
       });
 
-      const data = (await response.json()) as { prompt?: string; error?: string };
+      let data: { prompt?: string; error?: string } = {};
+      try {
+        data = (await response.json()) as { prompt?: string; error?: string };
+      } catch {
+        data = {};
+      }
+
       if (!response.ok || !data.prompt) {
-        setError(data.error || 'Could not generate prompt. Please try again.');
+        setError(
+          response.status === 400 && data.error ? data.error : highDemandMessage,
+        );
         return;
       }
 
@@ -120,12 +130,8 @@ export function PromptStudio({ initialIdea = '' }: PromptStudioProps) {
         }),
       };
       persistHistory([newEntry, ...history.filter((h) => h.idea !== trimmed)]);
-    } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') {
-        setError('Generation took longer than expected. Please try again.');
-      } else {
-        setError('Network error while generating your prompt. Please try again.');
-      }
+    } catch {
+      setError(highDemandMessage);
     } finally {
       window.clearTimeout(timeoutId);
       setIsGenerating(false);
