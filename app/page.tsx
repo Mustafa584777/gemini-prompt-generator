@@ -4,15 +4,11 @@ import { FaqSection } from '@/components/FaqSection';
 import { HomeWorkspace } from '@/components/HomeWorkspace';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
-import { getFeaturedTemplates, PROMPTS_CATALOG } from '@/lib/prompts-catalog';
-import { getBaseUrl, PROMPT_FAQS, SITE_META } from '@/lib/site-config';
+import { CANONICAL_ORIGIN, PROMPT_FAQS, SITE_META } from '@/lib/site-config';
 
 export const revalidate = 3600;
 
 export default function HomePage() {
-  const featuredTemplates = getFeaturedTemplates(12);
-  const baseUrl = getBaseUrl();
-
   const faqSchema = {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
@@ -31,7 +27,7 @@ export default function HomePage() {
     '@type': 'HowTo',
     name: 'How to Generate a High-Performing Google Gemini Prompt',
     description: SITE_META.description,
-    url: baseUrl,
+    url: `${CANONICAL_ORIGIN}/`,
     step: [
       {
         '@type': 'HowToStep',
@@ -79,17 +75,14 @@ export default function HomePage() {
           </p>
         </section>
 
-        {/* Simple Generator + SEO Editorial Sections + Templates */}
-        <HomeWorkspace
-          initialTemplates={featuredTemplates}
-          totalAvailable={PROMPTS_CATALOG.length}
-        />
+        {/* Simple Generator + SEO Editorial Sections */}
+        <HomeWorkspace />
 
         {/* FAQ Section */}
         <section
           id="faq"
           aria-labelledby="faq-heading"
-          className="scroll-mt-20 bg-white py-16 sm:py-24 shadow-[0_0_40px_rgba(0,0,0,0.03)]"
+          className="scroll-mt-20 py-16 sm:py-24"
         >
           <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
             <p className="text-xs font-semibold tracking-wide text-[#52525B]">
@@ -111,7 +104,7 @@ export default function HomePage() {
         </section>
 
         {/* Bottom Conversion Section */}
-        <section className="py-16 sm:py-20">
+        <section className="pb-16 sm:pb-20">
           <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
             <div className="card-shadow rounded-3xl px-6 py-12 text-center sm:px-12">
               <h2 className="font-display text-2xl font-bold tracking-tight text-balance text-[#0A0A0A] sm:text-3xl">

@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import Link from 'next/link';
 
 export function SiteHeader() {
@@ -6,9 +7,20 @@ export function SiteHeader() {
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
         <Link
           href="/"
-          className="font-display shrink-0 whitespace-nowrap text-lg font-bold tracking-tight text-[#0A0A0A] sm:text-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0A0A0A]"
+          className="flex shrink-0 items-center gap-2.5 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0A0A0A]"
         >
-          Gemini Prompt Generator
+          <Image
+            src="/logo.png"
+            alt="Gemini Prompt Generator"
+            width={30}
+            height={30}
+            referrerPolicy="no-referrer"
+            className="h-7 w-7 shrink-0 rounded-lg object-cover shadow-[0_2px_8px_rgba(0,0,0,0.12)]"
+            priority
+          />
+          <span className="font-display text-lg font-bold tracking-tight text-[#0A0A0A] sm:text-xl">
+            Gemini Prompt Generator
+          </span>
         </Link>
 
         <nav
@@ -28,10 +40,10 @@ export function SiteHeader() {
             Examples
           </Link>
           <Link
-            href="/#templates"
+            href="/#guide"
             className="shrink-0 whitespace-nowrap transition-colors duration-150 hover:text-[#0A0A0A] hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0A0A0A]"
           >
-            Templates
+            Guide
           </Link>
           <Link
             href="/#faq"

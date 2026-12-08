@@ -4,23 +4,13 @@ import { useCallback, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { CopyButton } from '@/components/CopyButton';
 import { PromptStudio } from '@/components/PromptStudio';
-import { TemplatesDirectory } from '@/components/TemplatesDirectory';
-import type { PromptTemplateItem } from '@/lib/prompts-catalog';
 import {
   BEFORE_AFTER_EXAMPLES,
   PROMPT_PILLARS,
   USE_CASE_ITEMS,
 } from '@/lib/site-config';
 
-interface HomeWorkspaceProps {
-  initialTemplates: PromptTemplateItem[];
-  totalAvailable: number;
-}
-
-export function HomeWorkspace({
-  initialTemplates,
-  totalAvailable,
-}: HomeWorkspaceProps) {
+export function HomeWorkspace() {
   const [selection, setSelection] = useState<{ idea: string; version: number }>({
     idea: '',
     version: 0,
@@ -286,13 +276,6 @@ export function HomeWorkspace({
           </div>
         </div>
       </section>
-
-      {/* Curated Prompt Templates Directory */}
-      <TemplatesDirectory
-        initialTemplates={initialTemplates}
-        totalAvailable={totalAvailable}
-        onSelectIdea={handleLoadIdea}
-      />
     </>
   );
 }

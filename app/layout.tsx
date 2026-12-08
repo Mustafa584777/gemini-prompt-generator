@@ -4,7 +4,7 @@ import {
   JetBrains_Mono,
   Plus_Jakarta_Sans,
 } from 'next/font/google';
-import { getBaseUrl, SITE_META } from '@/lib/site-config';
+import { CANONICAL_ORIGIN, SITE_META } from '@/lib/site-config';
 import './globals.css';
 
 const bricolage = Bricolage_Grotesque({
@@ -28,31 +28,43 @@ const jetbrainsMono = JetBrains_Mono({
   display: 'swap',
 });
 
-const baseUrl = getBaseUrl();
-
 export const metadata: Metadata = {
-  metadataBase: new URL(baseUrl),
+  metadataBase: new URL(CANONICAL_ORIGIN),
   title: {
     default: SITE_META.title,
     template: `%s | ${SITE_META.name}`,
   },
   description: SITE_META.description,
   keywords: [...SITE_META.keywords],
+  icons: {
+    icon: '/logo.png',
+    shortcut: '/logo.png',
+    apple: '/logo.png',
+  },
   alternates: {
-    canonical: '/',
+    canonical: `${CANONICAL_ORIGIN}/`,
   },
   openGraph: {
     title: SITE_META.title,
     description: SITE_META.description,
-    url: baseUrl,
+    url: `${CANONICAL_ORIGIN}/`,
     siteName: SITE_META.name,
     type: 'website',
     locale: 'en_US',
+    images: [
+      {
+        url: '/logo.png',
+        width: 256,
+        height: 256,
+        alt: 'Gemini Prompt Generator Logo',
+      },
+    ],
   },
   twitter: {
     card: 'summary_large_image',
     title: SITE_META.title,
     description: SITE_META.description,
+    images: ['/logo.png'],
   },
   robots: {
     index: true,
@@ -71,7 +83,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     '@context': 'https://schema.org',
     '@type': 'WebApplication',
     name: SITE_META.name,
-    url: baseUrl,
+    url: `${CANONICAL_ORIGIN}/`,
+    image: `${CANONICAL_ORIGIN}/logo.png`,
     applicationCategory: 'UtilitiesApplication',
     operatingSystem: 'All',
     browserRequirements: 'Requires JavaScript',
@@ -82,7 +95,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       'Free with no login or signup required',
       'Automatic fast model fallback',
       'Private browser-local prompt history',
-      'One-click copy and ready-to-use prompt templates',
+      'One-click copy to clipboard',
     ],
     offers: {
       '@type': 'Offer',

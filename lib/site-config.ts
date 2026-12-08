@@ -1,9 +1,7 @@
+export const CANONICAL_ORIGIN = 'https://geminipromptgenerator.online';
+
 export function getBaseUrl(): string {
-  const raw =
-    process.env.APP_URL ||
-    process.env.NEXT_PUBLIC_APP_URL ||
-    'https://gemini-prompt-generator.workers.dev';
-  return raw.replace(/\/+$/, '');
+  return CANONICAL_ORIGIN;
 }
 
 export const SITE_META = {

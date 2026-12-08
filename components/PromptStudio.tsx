@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { motion, MotionConfig } from 'motion/react';
 import {
   AlertCircle,
@@ -11,7 +11,6 @@ import {
   Trash2,
 } from 'lucide-react';
 import { CopyButton } from '@/components/CopyButton';
-import { PROMPTS_CATALOG } from '@/lib/prompts-catalog';
 
 interface HistoryEntry {
   id: string;
@@ -81,22 +80,6 @@ export function PromptStudio({ initialIdea = '' }: PromptStudioProps) {
     getHistorySnapshot,
     getServerHistorySnapshot,
   );
-
-  // Support deep links like /?template=slug#generator
-  useEffect(() => {
-    if (initialIdea) return;
-    const params = new URLSearchParams(window.location.search);
-    const slug = params.get('template');
-    if (!slug) return;
-    const found = PROMPTS_CATALOG.find((item) => item.slug === slug);
-    if (!found) return;
-    const rafId = window.requestAnimationFrame(() => {
-      setIdea(found.goal);
-      setGeneratedPrompt('');
-      setError(null);
-    });
-    return () => window.cancelAnimationFrame(rafId);
-  }, [initialIdea]);
 
   const handleGenerate = async () => {
     const trimmed = idea.trim();
